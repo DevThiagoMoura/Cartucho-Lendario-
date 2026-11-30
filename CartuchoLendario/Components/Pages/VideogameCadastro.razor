@@ -1,0 +1,138 @@
+@* Mesma página para cadastrar (/videogames/novo) e corrigir (/videogames/editar/5). *@
+@page "/videogames/novo"
+@page "/videogames/editar/{Id:int}"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using CartuchoLendario.Data
+@inject IDbContextFactory<CartuchoContext> DbFactory
+@inject NavigationManager Nav
+
+<PageTitle>@TituloTela | Cartucho Lendário</PageTitle>
+
+<CabecalhoPagina Titulo="@TituloTela" Subtitulo="Os campos com * são obrigatórios">
+    <a href="videogames" class="btn btn-outline-secondary">← Voltar</a>
+</CabecalhoPagina>
+
+@if (naoEncontrado)
+{
+    <div class="alert alert-warning">Videogame não encontrado. <a href="videogames">Voltar para a lista</a></div>
+}
+else if (videogame is null)
+{
+    <p><em>Carregando...</em></p>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <Cartao Titulo="Dados do videogame">
+                <EditForm Model="videogame" OnValidSubmit="Salvar">
+                    <DataAnnotationsValidator />
+
+                    <div class="row g-3">
+                        <CampoFormulario Rotulo="Nome" Id="nome" For="() => videogame.Nome" Obrigatorio Classe="col-md-8">
+                            <InputText id="nome" class="form-control" placeholder="PlayStation 2, Super Nintendo..." @bind-Value="videogame.Nome" />
+                        </CampoFormulario>
+
+                        <CampoFormulario Rotulo="Fabricante" Id="fabricante" For="() => videogame.Fabricante" Obrigatorio Classe="col-md-4">
+                            <InputSelect id="fabricante" class="form-select" @bind-Value="videogame.Fabricante">
+                                <option value="">Selecione...</option>
+                                @foreach (var f in Opcoes.Fabricantes)
+                                {
+                                    <option value="@f">@f</option>
+                                }
+                            </InputSelect>
+                        </CampoFormulario>
+
+                        <CampoFormulario Rotulo="Preço" Id="preco" For="() => videogame.Preco" Obrigatorio Classe="col-md-4">
+                            <InputMoeda id="preco" @bind-Value="videogame.Preco" />
+                        </CampoFormulario>
+
+                        <CampoFormulario Rotulo="Estoque" Id="estoque" For="() => videogame.Estoque" Obrigatorio Classe="col-md-4">
+                            <InputNumber id="estoque" class="form-control" @bind-Value="videogame.Estoque"
+                                         ParsingErrorMessage="O estoque deve ser um número inteiro." />
+                        </CampoFormulario>
+
+                        <CampoFormulario Rotulo="Ano de lançamento" Id="ano" For="() => videogame.AnoLancamento" Obrigatorio Classe="col-md-4">
+                            <InputNumber id="ano" class="form-control" @bind-Value="videogame.AnoLancamento"
+                                         ParsingErrorMessage="O ano deve ser um número." />
+                        </CampoFormulario>
+
+                        <CampoFormulario Rotulo="Condição" Id="condicao" For="() => videogame.Condicao" Obrigatorio Classe="col-md-4">
+                            <InputSelect id="condicao" class="form-select" @bind-Value="videogame.Condicao">
+                                @foreach (var c in Opcoes.Condicoes)
+                                {
+                                    <option value="@c">@c</option>
+                                }
+                            </InputSelect>
+                        </CampoFormulario>
+
+                        <div class="col-md-8 d-flex align-items-end">
+                            <div class="form-check form-switch fs-5 mb-1">
+                                <InputCheckbox id="raro" class="form-check-input" role="switch" @bind-Value="videogame.Raro" />
+                                <label for="raro" class="form-check-label fs-6">★ Item raro (ganha destaque na vitrine)</label>
+                            </div>
+                        </div>
+
+                        <CampoFormulario Rotulo="Imagem (endereço da foto)" Id="imagem" For="() => videogame.ImagemUrl"
+                                         Dica="Cole o link de uma imagem da internet (https://...).">
+                            <InputText id="imagem" class="form-control" placeholder="https://..." @bind-Value="videogame.ImagemUrl" />
+                        </CampoFormulario>
+                    </div>
+
+                    <div class="mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">Salvar</button>
+                        <a href="videogames" class="btn btn-outline-secondary">Cancelar</a>
+                    </div>
+                </EditForm>
+            </Cartao>
+        </div>
+
+        @* Prévia ao vivo: o mesmo card da vitrine, atualizado a cada campo alterado. *@
+        <div class="col-lg-4 previa-card">
+            <div class="text-body-secondary small mb-2">Prévia na vitrine</div>
+            <CardProduto Titulo="@(string.IsNullOrWhiteSpace(videogame.Nome) ? "Nome do videogame" : videogame.Nome)"
+                         Subtitulo="@videogame.Fabricante" Preco="videogame.Preco" Estoque="videogame.Estoque"
+                         Raro="videogame.Raro" ImagemUrl="@videogame.ImagemUrl" />
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int? Id { get; set; }
+
+    private Videogame? videogame;
+    private bool naoEncontrado;
+
+    private bool Editando => Id.HasValue;
+    private string TituloTela => Editando ? "Editar videogame" : "Novo videogame";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Editando)
+        {
+            videogame = new Videogame();
+            return;
+        }
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        videogame = await db.Videogames.AsNoTracking().FirstOrDefaultAsync(v => v.Id == Id);
+        naoEncontrado = videogame is null;
+    }
+
+    private async Task Salvar()
+    {
+        videogame!.Nome = videogame.Nome.Trim();
+        videogame.ImagemUrl = string.IsNullOrWhiteSpace(videogame.ImagemUrl) ? null : videogame.ImagemUrl.Trim();
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        if (Editando)
+            db.Videogames.Update(videogame); // UPDATE
+        else
+            db.Videogames.Add(videogame);    // INSERT
+        await db.SaveChangesAsync();
+
+        Nav.NavigateTo($"videogames/{videogame.Id}");
+    }
+}

@@ -1,0 +1,62 @@
+@* Card de produto da vitrine (como num site de loja).
+   Serve para Jogo E para Videogame, porque recebe só valores simples por [Parameter].
+   Não sabe de onde os dados vieram: quem consulta o banco é a página. *@
+
+<a href="@Link" class="card card-produto h-100 shadow-sm text-decoration-none @(Raro ? "card-raro" : "")">
+    <div class="card-produto-imagem">
+        @if (!string.IsNullOrWhiteSpace(ImagemUrl))
+        {
+            <img src="@ImagemUrl" alt="Capa de @Titulo" loading="lazy" referrerpolicy="no-referrer" />
+        }
+        else
+        {
+            <span class="card-produto-icone" aria-hidden="true">@Icone</span>
+        }
+        @if (Raro)
+        {
+            <span class="badge selo-raro card-produto-selo">★ Raro</span>
+        }
+    </div>
+    <div class="card-body d-flex flex-column">
+        <div class="small text-body-secondary mb-1">@Subtitulo</div>
+        <h3 class="h6 card-title text-body mb-2">@Titulo</h3>
+        <div class="mt-auto d-flex flex-wrap justify-content-between align-items-end gap-1">
+            <span class="fs-5 fw-bold preco text-nowrap">@Preco.ToString("C")</span>
+            @if (Estoque == 0)
+            {
+                <span class="badge text-bg-danger">Esgotado</span>
+            }
+            else
+            {
+                <span class="small text-body-secondary text-nowrap">@Estoque em estoque</span>
+            }
+        </div>
+    </div>
+</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Titulo { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Subtitulo { get; set; }
+
+    [Parameter]
+    public decimal Preco { get; set; }
+
+    [Parameter]
+    public int Estoque { get; set; }
+
+    [Parameter]
+    public bool Raro { get; set; }
+
+    [Parameter]
+    public string? ImagemUrl { get; set; }
+
+    // Desenho usado quando o produto não tem imagem.
+    [Parameter]
+    public string Icone { get; set; } = "🎮";
+
+    [Parameter]
+    public string? Link { get; set; }
+}

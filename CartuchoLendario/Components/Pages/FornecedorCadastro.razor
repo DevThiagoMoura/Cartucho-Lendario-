@@ -1,0 +1,117 @@
+@* A MESMA página atende duas rotas:
+   /fornecedores/novo       -> Id = null -> cadastra (INSERT)
+   /fornecedores/editar/5   -> Id = 5    -> corrige  (UPDATE) *@
+@page "/fornecedores/novo"
+@page "/fornecedores/editar/{Id:int}"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using CartuchoLendario.Data
+@inject IDbContextFactory<CartuchoContext> DbFactory
+@inject NavigationManager Nav
+
+<PageTitle>@TituloTela | Cartucho Lendário</PageTitle>
+
+<CabecalhoPagina Titulo="@TituloTela" Subtitulo="Os campos com * são obrigatórios">
+    <a href="fornecedores" class="btn btn-outline-secondary">← Voltar</a>
+</CabecalhoPagina>
+
+@if (naoEncontrado)
+{
+    <div class="alert alert-warning">Fornecedor não encontrado. <a href="fornecedores">Voltar para a lista</a></div>
+}
+else if (fornecedor is null)
+{
+    <p><em>Carregando...</em></p>
+}
+else
+{
+    <Cartao Titulo="Dados do fornecedor">
+        <EditForm Model="fornecedor" OnValidSubmit="Salvar">
+            @* Liga as regras do modelo (DataAnnotations) ao formulário. *@
+            <DataAnnotationsValidator />
+
+            @if (!string.IsNullOrEmpty(erro))
+            {
+                <div class="alert alert-danger">@erro</div>
+            }
+
+            <div class="row g-3">
+                <CampoFormulario Rotulo="Nome / razão social" Id="nome" For="() => fornecedor.Nome" Obrigatorio Classe="col-md-8">
+                    <InputText id="nome" class="form-control" @bind-Value="fornecedor.Nome" />
+                </CampoFormulario>
+
+                <CampoFormulario Rotulo="CNPJ" Id="cnpj" For="() => fornecedor.Cnpj" Obrigatorio Classe="col-md-4">
+                    <InputMascara id="cnpj" Mascara="cnpj" @bind-Value="fornecedor.Cnpj" />
+                </CampoFormulario>
+
+                <CampoFormulario Rotulo="E-mail" Id="email" For="() => fornecedor.Email" Obrigatorio Classe="col-md-6">
+                    <InputMascara id="email" Mascara="email" @bind-Value="fornecedor.Email" />
+                </CampoFormulario>
+
+                <CampoFormulario Rotulo="Telefone" Id="telefone" For="() => fornecedor.Telefone" Obrigatorio Classe="col-md-3"
+                                 Dica="Fixo ou celular, só os números.">
+                    <InputMascara id="telefone" Mascara="telefone" @bind-Value="fornecedor.Telefone" />
+                </CampoFormulario>
+
+                <CampoFormulario Rotulo="Cidade" Id="cidade" For="() => fornecedor.Cidade" Classe="col-md-3">
+                    <InputText id="cidade" class="form-control" @bind-Value="fornecedor.Cidade" />
+                </CampoFormulario>
+            </div>
+
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Salvar</button>
+                <a href="fornecedores" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </EditForm>
+    </Cartao>
+}
+
+@code {
+    // Vem da rota /fornecedores/editar/{Id}. Fica null em /fornecedores/novo.
+    [Parameter]
+    public int? Id { get; set; }
+
+    private Fornecedor? fornecedor;
+    private bool naoEncontrado;
+    private string? erro;
+
+    private bool Editando => Id.HasValue;
+    private string TituloTela => Editando ? "Editar fornecedor" : "Novo fornecedor";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Editando)
+        {
+            fornecedor = new Fornecedor();
+            return;
+        }
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        fornecedor = await db.Fornecedores.AsNoTracking().FirstOrDefaultAsync(f => f.Id == Id);
+        naoEncontrado = fornecedor is null;
+    }
+
+    // Só roda quando TODAS as regras de validação passaram.
+    private async Task Salvar()
+    {
+        fornecedor!.Nome = fornecedor.Nome.Trim();
+        fornecedor.Cidade = string.IsNullOrWhiteSpace(fornecedor.Cidade) ? null : fornecedor.Cidade.Trim();
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        // CNPJ é único: avisa antes de o banco recusar.
+        if (await db.Fornecedores.AnyAsync(f => f.Cnpj == fornecedor.Cnpj && f.Id != fornecedor.Id))
+        {
+            erro = "Já existe um fornecedor com este CNPJ.";
+            return;
+        }
+
+        if (Editando)
+            db.Fornecedores.Update(fornecedor); // UPDATE
+        else
+            db.Fornecedores.Add(fornecedor);    // INSERT
+        await db.SaveChangesAsync();
+
+        Nav.NavigateTo("fornecedores");
+    }
+}

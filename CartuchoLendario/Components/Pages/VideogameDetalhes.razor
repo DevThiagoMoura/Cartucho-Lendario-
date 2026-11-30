@@ -1,0 +1,69 @@
+@page "/videogames/{Id:int}"
+@using Microsoft.EntityFrameworkCore
+@using CartuchoLendario.Data
+@inject IDbContextFactory<CartuchoContext> DbFactory
+
+<PageTitle>Videogame | Cartucho Lendário</PageTitle>
+
+@if (carregando)
+{
+    <p><em>Carregando...</em></p>
+}
+else if (videogame is null)
+{
+    <div class="alert alert-warning">Videogame não encontrado. <a href="videogames">Voltar para a lista</a></div>
+}
+else
+{
+    <CabecalhoPagina Titulo="@videogame.Nome" Subtitulo="@($"{videogame.Fabricante} · {videogame.AnoLancamento}")">
+        <a href="videogames" class="btn btn-outline-secondary">← Voltar</a>
+        <a href="videogames/editar/@videogame.Id" class="btn btn-primary">Editar</a>
+    </CabecalhoPagina>
+
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <CardProduto Titulo="@videogame.Nome" Subtitulo="@videogame.Fabricante" Preco="videogame.Preco"
+                         Estoque="videogame.Estoque" Raro="videogame.Raro" ImagemUrl="@videogame.ImagemUrl" />
+            <div class="mt-2">
+                <SelosProduto Raro="videogame.Raro" Condicao="@videogame.Condicao" Estoque="videogame.Estoque" />
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <Cartao Titulo="@($"Jogos para {videogame.Nome} ({videogame.Jogos.Count})")">
+                @if (videogame.Jogos.Count == 0)
+                {
+                    <AvisoVazio>
+                        Nenhum jogo desta plataforma. <a href="jogos/novo?videogameId=@videogame.Id">Cadastrar um jogo</a>
+                    </AvisoVazio>
+                }
+                else
+                {
+                    @* Reuso do mesmo componente da tela /jogos, sem a coluna Videogame e sem Excluir. *@
+                    <TabelaJogos Jogos="videogame.Jogos" MostrarVideogame="false" />
+                    <a href="jogos/novo?videogameId=@videogame.Id" class="btn btn-sm btn-primary mt-3">+ Adicionar jogo</a>
+                }
+            </Cartao>
+        </div>
+    </div>
+}
+
+@code {
+    // Parâmetro de rota: o {Id:int} da URL /videogames/5 cai aqui.
+    [Parameter]
+    public int Id { get; set; }
+
+    private Videogame? videogame;
+    private bool carregando = true;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        videogame = await db.Videogames
+            .AsNoTracking()
+            .Include(v => v.Jogos.OrderBy(j => j.Titulo))
+                .ThenInclude(j => j.Fornecedor) // nome do fornecedor na tabela
+            .FirstOrDefaultAsync(v => v.Id == Id);
+        carregando = false;
+    }
+}

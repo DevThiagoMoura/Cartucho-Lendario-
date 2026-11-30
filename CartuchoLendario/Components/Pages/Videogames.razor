@@ -1,0 +1,135 @@
+@page "/videogames"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using CartuchoLendario.Data
+@inject IDbContextFactory<CartuchoContext> DbFactory
+
+<PageTitle>Videogames | Cartucho Lendário</PageTitle>
+
+<CabecalhoPagina Titulo="Videogames" Subtitulo="Consoles à venda e plataformas dos jogos">
+    <a href="videogames/novo" class="btn btn-primary">+ Novo videogame</a>
+</CabecalhoPagina>
+
+@if (!string.IsNullOrEmpty(erro))
+{
+    <div class="alert alert-danger alert-dismissible" role="alert">
+        @erro
+        <button type="button" class="btn-close" aria-label="Fechar" @onclick="() => erro = null"></button>
+    </div>
+}
+
+<Cartao>
+    @if (videogames is null)
+    {
+        <p class="text-body-secondary mb-0"><em>Carregando...</em></p>
+    }
+    else if (videogames.Count == 0)
+    {
+        <AvisoVazio>
+            Nenhum videogame cadastrado ainda. <a href="videogames/novo">Cadastrar o primeiro</a>
+        </AvisoVazio>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 56px"></th>
+                        <th>Videogame</th>
+                        <th>Fabricante</th>
+                        <th class="text-end">Preço</th>
+                        <th class="text-center">Estoque</th>
+                        <th class="text-center">Jogos</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var v in videogames)
+                    {
+                        <tr @key="v.Id">
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(v.ImagemUrl))
+                                {
+                                    <img src="@v.ImagemUrl" alt="" class="miniatura" loading="lazy" referrerpolicy="no-referrer" />
+                                }
+                                else
+                                {
+                                    <span class="miniatura miniatura-vazia" aria-hidden="true">🎮</span>
+                                }
+                            </td>
+                            <td>
+                                <a href="videogames/@v.Id" class="fw-semibold text-decoration-none">@v.Nome</a>
+                                <div class="small mt-1">
+                                    <SelosProduto Raro="v.Raro" Condicao="@v.Condicao" Estoque="v.Estoque" />
+                                    <span class="text-body-secondary">@v.AnoLancamento</span>
+                                </div>
+                            </td>
+                            <td>@v.Fabricante</td>
+                            <td class="text-end text-nowrap">@v.Preco.ToString("C")</td>
+                            <td class="text-center">@v.Estoque</td>
+                            <td class="text-center"><span class="badge rounded-pill text-bg-primary">@v.Jogos.Count</span></td>
+                            <td class="text-end text-nowrap">
+                                <a href="videogames/editar/@v.Id" class="btn btn-sm btn-outline-primary">Editar</a>
+                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                        @onclick="() => videogameParaExcluir = v">
+                                    Excluir
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</Cartao>
+
+<ConfirmarExclusao Visivel="videogameParaExcluir is not null"
+                   AoConfirmar="Excluir"
+                   AoCancelar="() => videogameParaExcluir = null">
+    Deseja excluir o videogame <strong>@videogameParaExcluir?.Nome</strong>?
+</ConfirmarExclusao>
+
+@code {
+    private List<Videogame>? videogames;
+    private Videogame? videogameParaExcluir;
+    private string? erro;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        videogames = await db.Videogames
+            .AsNoTracking()
+            .Include(v => v.Jogos)
+            .OrderBy(v => v.Fabricante).ThenBy(v => v.AnoLancamento)
+            .ToListAsync();
+    }
+
+    private async Task Excluir()
+    {
+        if (videogameParaExcluir is null) return;
+        var videogame = videogameParaExcluir;
+        videogameParaExcluir = null;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        // FK com Restrict: videogame que é plataforma de algum jogo não pode sair.
+        var qtdJogos = await db.Jogos.CountAsync(j => j.VideogameId == videogame.Id);
+        if (qtdJogos > 0)
+        {
+            erro = $"Não é possível excluir {videogame.Nome}: há {qtdJogos} jogo(s) desta plataforma. " +
+                   "Exclua os jogos ou troque a plataforma deles primeiro.";
+            return;
+        }
+
+        var existente = await db.Videogames.FindAsync(videogame.Id);
+        if (existente is not null)
+        {
+            db.Videogames.Remove(existente);
+            await db.SaveChangesAsync(); // DELETE
+        }
+
+        erro = null;
+        videogames?.Remove(videogame);
+    }
+}

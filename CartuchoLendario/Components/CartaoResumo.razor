@@ -1,0 +1,30 @@
+@* Cartão de número da página inicial ("12 Jogos cadastrados").
+   Só recebe dados por [Parameter]: quem conta os registros no banco é a página. *@
+
+<a href="@Link" class="card resumo shadow-sm h-100 text-decoration-none border-0 border-start border-4 border-@Cor">
+    <div class="card-body d-flex align-items-center gap-3">
+        <span class="resumo-icone bg-@Cor-subtle" aria-hidden="true">@Icone</span>
+        <div>
+            <div class="display-6 fw-bold text-@Cor-emphasis">@Quantidade</div>
+            <div class="text-body-secondary">@Titulo</div>
+        </div>
+    </div>
+</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Titulo { get; set; } = string.Empty;
+
+    [Parameter]
+    public int Quantidade { get; set; }
+
+    [Parameter]
+    public string Icone { get; set; } = "📋";
+
+    [Parameter]
+    public string Link { get; set; } = "";
+
+    // Nome de uma cor do Bootstrap: primary, success, warning...
+    [Parameter]
+    public string Cor { get; set; } = "primary";
+}

@@ -1,0 +1,58 @@
+@inherits InputBase<string>
+@using System.Diagnostics.CodeAnalysis
+
+@* Campo de texto com máscara. Herda de InputBase<string>, o mesmo "pai" do
+   InputText do Blazor: por isso funciona com @bind-Value, EditForm e validação.
+   O [Parameter] Mascara vira o atributo data-mascara, que o wwwroot/js/mascaras.js
+   usa para formatar enquanto o usuário digita.
+   Uso: <InputMascara Mascara="telefone" @bind-Value="fornecedor.Telefone" /> *@
+
+<input type="text"
+       placeholder="@Exemplo"
+       inputmode="@Teclado"
+       maxlength="@Tamanho"
+       @attributes="AdditionalAttributes"
+       class="form-control @CssClass"
+       data-mascara="@Mascara"
+       value="@CurrentValueAsString"
+       @onchange="e => CurrentValueAsString = e.Value?.ToString()" />
+
+@code {
+    // telefone | cnpj | email
+    [Parameter, EditorRequired]
+    public string Mascara { get; set; } = string.Empty;
+
+    // Texto de exemplo mostrado no campo vazio.
+    private string? Exemplo => Mascara switch
+    {
+        "telefone" => "(11) 98765-4321",
+        "cnpj" => "00.000.000/0000-00",
+        "email" => "contato@empresa.com",
+        _ => null
+    };
+
+    // No celular abre o teclado certo (numérico, de e-mail...).
+    private string Teclado => Mascara switch
+    {
+        "telefone" => "tel",
+        "cnpj" => "numeric",
+        "email" => "email",
+        _ => "text"
+    };
+
+    private int? Tamanho => Mascara switch
+    {
+        "telefone" => 15,
+        "cnpj" => 18,
+        _ => null
+    };
+
+    // Texto digitado -> valor do modelo. Aqui é só tirar espaços das pontas;
+    // quem confere o formato é o [RegularExpression] do modelo.
+    protected override bool TryParseValueFromString(string? value, out string result, [NotNullWhen(false)] out string? validationErrorMessage)
+    {
+        result = value?.Trim() ?? string.Empty;
+        validationErrorMessage = null;
+        return true;
+    }
+}

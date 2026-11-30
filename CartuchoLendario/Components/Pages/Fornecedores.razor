@@ -1,0 +1,121 @@
+@page "/fornecedores"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using CartuchoLendario.Data
+@inject IDbContextFactory<CartuchoContext> DbFactory
+
+<PageTitle>Fornecedores | Cartucho Lendário</PageTitle>
+
+<CabecalhoPagina Titulo="Fornecedores" Subtitulo="Empresas que vendem jogos para a loja">
+    <a href="fornecedores/novo" class="btn btn-primary">+ Novo fornecedor</a>
+</CabecalhoPagina>
+
+@if (!string.IsNullOrEmpty(erro))
+{
+    <div class="alert alert-danger alert-dismissible" role="alert">
+        @erro
+        <button type="button" class="btn-close" aria-label="Fechar" @onclick="() => erro = null"></button>
+    </div>
+}
+
+<Cartao>
+    @if (fornecedores is null)
+    {
+        <p class="text-body-secondary mb-0"><em>Carregando...</em></p>
+    }
+    else if (fornecedores.Count == 0)
+    {
+        <AvisoVazio>
+            Nenhum fornecedor cadastrado ainda. <a href="fornecedores/novo">Cadastrar o primeiro</a>
+        </AvisoVazio>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Nome</th>
+                        <th>CNPJ</th>
+                        <th>Contato</th>
+                        <th>Cidade</th>
+                        <th class="text-center">Jogos</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in fornecedores)
+                    {
+                        <tr @key="f.Id">
+                            <td class="fw-semibold">@f.Nome</td>
+                            <td class="text-nowrap">@f.Cnpj</td>
+                            <td>
+                                <a href="mailto:@f.Email" class="text-decoration-none">@f.Email</a>
+                                <div class="small text-body-secondary">@f.Telefone</div>
+                            </td>
+                            <td>@f.Cidade</td>
+                            <td class="text-center"><span class="badge rounded-pill text-bg-primary">@f.Jogos.Count</span></td>
+                            <td class="text-end text-nowrap">
+                                <a href="fornecedores/editar/@f.Id" class="btn btn-sm btn-outline-primary">Editar</a>
+                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                        @onclick="() => fornecedorParaExcluir = f">
+                                    Excluir
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</Cartao>
+
+<ConfirmarExclusao Visivel="fornecedorParaExcluir is not null"
+                   AoConfirmar="Excluir"
+                   AoCancelar="() => fornecedorParaExcluir = null">
+    Deseja excluir o fornecedor <strong>@fornecedorParaExcluir?.Nome</strong>?
+</ConfirmarExclusao>
+
+@code {
+    private List<Fornecedor>? fornecedores;
+    private Fornecedor? fornecedorParaExcluir;
+    private string? erro;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        fornecedores = await db.Fornecedores
+            .AsNoTracking()
+            .Include(f => f.Jogos) // para contar os jogos de cada fornecedor
+            .OrderBy(f => f.Nome)
+            .ToListAsync();
+    }
+
+    // Chamado pelo ConfirmarExclusao (EventCallback AoConfirmar).
+    private async Task Excluir()
+    {
+        if (fornecedorParaExcluir is null) return;
+        var fornecedor = fornecedorParaExcluir;
+        fornecedorParaExcluir = null;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        // Regra de negócio (e FK Restrict no banco): fornecedor com jogos não pode sair.
+        var qtdJogos = await db.Jogos.CountAsync(j => j.FornecedorId == fornecedor.Id);
+        if (qtdJogos > 0)
+        {
+            erro = $"Não é possível excluir {fornecedor.Nome}: há {qtdJogos} jogo(s) dele cadastrado(s).";
+            return;
+        }
+
+        var existente = await db.Fornecedores.FindAsync(fornecedor.Id);
+        if (existente is not null)
+        {
+            db.Fornecedores.Remove(existente);
+            await db.SaveChangesAsync(); // DELETE
+        }
+
+        erro = null;
+        fornecedores?.Remove(fornecedor);
+    }
+}

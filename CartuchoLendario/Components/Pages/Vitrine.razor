@@ -1,0 +1,112 @@
+@* Vitrine: como os produtos aparecem para o cliente no site da loja.
+   Junta jogos e videogames numa grade de cards (componente CardProduto). *@
+@page "/vitrine"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using CartuchoLendario.Data
+@inject IDbContextFactory<CartuchoContext> DbFactory
+
+<PageTitle>Vitrine | Cartucho Lendário</PageTitle>
+
+<CabecalhoPagina Titulo="Vitrine" Subtitulo="Como os produtos aparecem no site da loja" />
+
+<div class="filtros-vitrine card shadow-sm mb-4">
+    <div class="card-body row g-2 align-items-center">
+        <div class="col-12 col-xl-4">
+            <input class="form-control" placeholder="Buscar produto..." @bind="busca" @bind:event="oninput" aria-label="Buscar produto" />
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="btn-group w-100" role="group" aria-label="Tipo de produto">
+                <button type="button" class="btn @(tipo == "" ? "btn-primary" : "btn-outline-primary")" @onclick='() => tipo = ""'>Tudo</button>
+                <button type="button" class="btn @(tipo == "Jogo" ? "btn-primary" : "btn-outline-primary")" @onclick='() => tipo = "Jogo"'>Jogos</button>
+                <button type="button" class="btn @(tipo == "Videogame" ? "btn-primary" : "btn-outline-primary")" @onclick='() => tipo = "Videogame"'>Consoles</button>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <select class="form-select" @bind="ordem" aria-label="Ordenar">
+                <option value="nome">Ordenar por nome</option>
+                <option value="menor">Menor preço</option>
+                <option value="maior">Maior preço</option>
+            </select>
+        </div>
+        <div class="col-12 col-xl-2">
+            <div class="form-check form-switch">
+                <input id="soRaros" class="form-check-input" type="checkbox" role="switch" @bind="soRaros" />
+                <label for="soRaros" class="form-check-label">★ Só raros</label>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (itens is null)
+{
+    <p><em>Carregando...</em></p>
+}
+else if (Filtrados.Count == 0)
+{
+    <Cartao>
+        <AvisoVazio>Nenhum produto para mostrar.</AvisoVazio>
+    </Cartao>
+}
+else
+{
+    <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-3">
+        @foreach (var item in Filtrados)
+        {
+            <div class="col" @key="item.Link">
+                @* O MESMO componente desenha jogos e consoles. *@
+                <CardProduto Titulo="@item.Titulo" Subtitulo="@item.Subtitulo" Preco="item.Preco"
+                             Estoque="item.Estoque" Raro="item.Raro" ImagemUrl="@item.ImagemUrl"
+                             Icone="@item.Icone" Link="@item.Link" />
+            </div>
+        }
+    </div>
+}
+
+@code {
+    // Um "item da vitrine": jogo e videogame convertidos para o mesmo formato.
+    private record ItemVitrine(string Tipo, string Titulo, string Subtitulo, decimal Preco, int Estoque,
+                               bool Raro, string? ImagemUrl, string Icone, string Link);
+
+    private List<ItemVitrine>? itens;
+    private string busca = string.Empty;
+    private string tipo = string.Empty;
+    private string ordem = "nome";
+    private bool soRaros;
+
+    private List<ItemVitrine> Filtrados
+    {
+        get
+        {
+            var lista = (itens ?? [])
+                .Where(i => tipo == "" || i.Tipo == tipo)
+                .Where(i => !soRaros || i.Raro)
+                .Where(i => string.IsNullOrWhiteSpace(busca)
+                            || i.Titulo.Contains(busca, StringComparison.OrdinalIgnoreCase)
+                            || i.Subtitulo.Contains(busca, StringComparison.OrdinalIgnoreCase));
+
+            return ordem switch
+            {
+                "menor" => lista.OrderBy(i => i.Preco).ToList(),
+                "maior" => lista.OrderByDescending(i => i.Preco).ToList(),
+                _ => lista.OrderByDescending(i => i.Raro).ThenBy(i => i.Titulo).ToList() // raros primeiro
+            };
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        var jogos = await db.Jogos.AsNoTracking().Include(j => j.Videogame).ToListAsync();
+        var consoles = await db.Videogames.AsNoTracking().ToListAsync();
+
+        itens =
+        [
+            .. jogos.Select(j => new ItemVitrine("Jogo", j.Titulo, $"{j.Videogame?.Nome} · {j.Genero}", j.Preco,
+                                                 j.Estoque, j.Raro, j.ImagemUrl, "🕹️", $"jogos/{j.Id}")),
+            .. consoles.Select(v => new ItemVitrine("Videogame", v.Nome, $"Console {v.Fabricante}", v.Preco,
+                                                    v.Estoque, v.Raro, v.ImagemUrl, "🎮", $"videogames/{v.Id}"))
+        ];
+    }
+}

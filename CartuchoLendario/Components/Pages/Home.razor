@@ -1,0 +1,85 @@
+﻿@page "/"
+@using Microsoft.EntityFrameworkCore
+@using CartuchoLendario.Data
+@inject IDbContextFactory<CartuchoContext> DbFactory
+
+<PageTitle>Início | Cartucho Lendário</PageTitle>
+
+<section class="hero rounded-4 p-4 p-md-5 mb-4 shadow-sm">
+    <div class="small text-uppercase fw-semibold opacity-75 mb-2">Desde o primeiro cartucho até o último lançamento</div>
+    <h1 class="display-5 fw-bold mb-2">🕹️ Cartucho Lendário</h1>
+    <p class="lead mb-4">
+        Sistema de gestão da loja: cadastro de videogames, jogos e fornecedores,
+        com destaque para os itens raros e uma vitrine pronta para o site.
+    </p>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="vitrine" class="btn btn-light fw-semibold">Ver vitrine</a>
+        <a href="jogos/novo" class="btn btn-outline-light">+ Novo jogo</a>
+        <a href="videogames/novo" class="btn btn-outline-light">+ Novo videogame</a>
+    </div>
+</section>
+
+@* O mesmo componente CartaoResumo usado quatro vezes, com dados diferentes. *@
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <CartaoResumo Titulo="Jogos cadastrados" Quantidade="totalJogos" Icone="🕹️" Link="jogos" Cor="primary" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <CartaoResumo Titulo="Videogames" Quantidade="totalVideogames" Icone="🎮" Link="videogames" Cor="info" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <CartaoResumo Titulo="Itens raros" Quantidade="totalRaros" Icone="★" Link="vitrine" Cor="warning" />
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <CartaoResumo Titulo="Fornecedores" Quantidade="totalFornecedores" Icone="🏢" Link="fornecedores" Cor="success" />
+    </div>
+</div>
+
+<Cartao Titulo="★ Raridades em destaque">
+    @if (raros is null)
+    {
+        <p class="text-body-secondary mb-0"><em>Carregando...</em></p>
+    }
+    else if (raros.Count == 0)
+    {
+        <AvisoVazio>
+            Nenhum jogo raro cadastrado ainda. <a href="jogos/novo">Cadastrar um jogo</a>
+        </AvisoVazio>
+    }
+    else
+    {
+        <div class="row row-cols-2 row-cols-md-4 g-3">
+            @foreach (var j in raros)
+            {
+                <div class="col" @key="j.Id">
+                    <CardProduto Titulo="@j.Titulo" Subtitulo="@j.Videogame?.Nome" Preco="j.Preco" Estoque="j.Estoque"
+                                 Raro="true" ImagemUrl="@j.ImagemUrl" Icone="🕹️" Link="@($"jogos/{j.Id}")" />
+                </div>
+            }
+        </div>
+    }
+</Cartao>
+
+@code {
+    private int totalJogos, totalVideogames, totalRaros, totalFornecedores;
+    private List<Jogo>? raros;
+
+    // A página (e não os componentes) é quem consulta o banco.
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        totalJogos = await db.Jogos.CountAsync();
+        totalVideogames = await db.Videogames.CountAsync();
+        totalRaros = await db.Jogos.CountAsync(j => j.Raro) + await db.Videogames.CountAsync(v => v.Raro);
+        totalFornecedores = await db.Fornecedores.CountAsync();
+
+        raros = await db.Jogos
+            .AsNoTracking()
+            .Include(j => j.Videogame)
+            .Where(j => j.Raro)
+            .OrderByDescending(j => j.Preco)
+            .Take(4)
+            .ToListAsync();
+    }
+}

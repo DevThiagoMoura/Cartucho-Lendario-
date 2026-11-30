@@ -1,0 +1,185 @@
+@* Mesma página para cadastrar (/jogos/novo) e corrigir (/jogos/editar/5).
+   Aceita também /jogos/novo?videogameId=3 para já vir com o console escolhido. *@
+@page "/jogos/novo"
+@page "/jogos/editar/{Id:int}"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using CartuchoLendario.Data
+@inject IDbContextFactory<CartuchoContext> DbFactory
+@inject NavigationManager Nav
+
+<PageTitle>@TituloTela | Cartucho Lendário</PageTitle>
+
+<CabecalhoPagina Titulo="@TituloTela" Subtitulo="Os campos com * são obrigatórios">
+    <a href="jogos" class="btn btn-outline-secondary">← Voltar</a>
+</CabecalhoPagina>
+
+@if (naoEncontrado)
+{
+    <div class="alert alert-warning">Jogo não encontrado. <a href="jogos">Voltar para a lista</a></div>
+}
+else if (jogo is null)
+{
+    <p><em>Carregando...</em></p>
+}
+else if (videogames.Count == 0 || fornecedores.Count == 0)
+{
+    <div class="alert alert-info">
+        Para cadastrar um jogo, primeiro cadastre pelo menos um
+        <a href="videogames/novo">videogame</a> e um <a href="fornecedores/novo">fornecedor</a>.
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <Cartao Titulo="Dados do jogo">
+                <EditForm Model="jogo" OnValidSubmit="Salvar">
+                    <DataAnnotationsValidator />
+
+                    <div class="row g-3">
+                        <CampoFormulario Rotulo="Título" Id="titulo" For="() => jogo.Titulo" Obrigatorio Classe="col-md-8">
+                            <InputText id="titulo" class="form-control" @bind-Value="jogo.Titulo" />
+                        </CampoFormulario>
+
+                        <CampoFormulario Rotulo="Gênero" Id="genero" For="() => jogo.Genero" Obrigatorio Classe="col-md-4">
+                            <InputSelect id="genero" class="form-select" @bind-Value="jogo.Genero">
+                                <option value="">Selecione...</option>
+                                @foreach (var g in Opcoes.Generos)
+                                {
+                                    <option value="@g">@g</option>
+                                }
+                            </InputSelect>
+                        </CampoFormulario>
+
+                        @* Relações: o usuário escolhe pelo NOME, o formulário guarda o Id. *@
+                        <CampoFormulario Rotulo="Videogame (plataforma)" Id="videogame" For="() => jogo.VideogameId" Obrigatorio Classe="col-md-6">
+                            <InputSelect id="videogame" class="form-select" @bind-Value="jogo.VideogameId">
+                                <option value="0">Selecione o videogame...</option>
+                                @foreach (var v in videogames)
+                                {
+                                    <option value="@v.Id">@v.Nome</option>
+                                }
+                            </InputSelect>
+                        </CampoFormulario>
+
+                        <CampoFormulario Rotulo="Fornecedor" Id="fornecedor" For="() => jogo.FornecedorId" Obrigatorio Classe="col-md-6">
+                            <InputSelect id="fornecedor" class="form-select" @bind-Value="jogo.FornecedorId">
+                                <option value="0">Selecione o fornecedor...</option>
+                                @foreach (var f in fornecedores)
+                                {
+                                    <option value="@f.Id">@f.Nome</option>
+                                }
+                            </InputSelect>
+                        </CampoFormulario>
+
+                        <CampoFormulario Rotulo="Preço" Id="preco" For="() => jogo.Preco" Obrigatorio Classe="col-md-4">
+                            <InputMoeda id="preco" @bind-Value="jogo.Preco" />
+                        </CampoFormulario>
+
+                        <CampoFormulario Rotulo="Estoque" Id="estoque" For="() => jogo.Estoque" Obrigatorio Classe="col-md-4">
+                            <InputNumber id="estoque" class="form-control" @bind-Value="jogo.Estoque"
+                                         ParsingErrorMessage="O estoque deve ser um número inteiro." />
+                        </CampoFormulario>
+
+                        <CampoFormulario Rotulo="Ano de lançamento" Id="ano" For="() => jogo.AnoLancamento" Obrigatorio Classe="col-md-4">
+                            <InputNumber id="ano" class="form-control" @bind-Value="jogo.AnoLancamento"
+                                         ParsingErrorMessage="O ano deve ser um número." />
+                        </CampoFormulario>
+
+                        <CampoFormulario Rotulo="Condição" Id="condicao" For="() => jogo.Condicao" Obrigatorio Classe="col-md-4">
+                            <InputSelect id="condicao" class="form-select" @bind-Value="jogo.Condicao">
+                                @foreach (var c in Opcoes.Condicoes)
+                                {
+                                    <option value="@c">@c</option>
+                                }
+                            </InputSelect>
+                        </CampoFormulario>
+
+                        <div class="col-md-8 d-flex align-items-end">
+                            <div class="form-check form-switch fs-5 mb-1">
+                                <InputCheckbox id="raro" class="form-check-input" role="switch" @bind-Value="jogo.Raro" />
+                                <label for="raro" class="form-check-label fs-6">★ Jogo raro (ganha destaque na vitrine)</label>
+                            </div>
+                        </div>
+
+                        <CampoFormulario Rotulo="Imagem da capa (endereço)" Id="imagem" For="() => jogo.ImagemUrl"
+                                         Dica="Cole o link da capa do jogo (https://...).">
+                            <InputText id="imagem" class="form-control" placeholder="https://..." @bind-Value="jogo.ImagemUrl" />
+                        </CampoFormulario>
+
+                        <CampoFormulario Rotulo="Descrição" Id="descricao" For="() => jogo.Descricao">
+                            <InputTextArea id="descricao" class="form-control" rows="3" @bind-Value="jogo.Descricao" />
+                        </CampoFormulario>
+                    </div>
+
+                    <div class="mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">Salvar</button>
+                        <a href="jogos" class="btn btn-outline-secondary">Cancelar</a>
+                    </div>
+                </EditForm>
+            </Cartao>
+        </div>
+
+        @* Prévia ao vivo: o mesmo card da vitrine. *@
+        <div class="col-lg-4 previa-card">
+            <div class="text-body-secondary small mb-2">Prévia na vitrine</div>
+            <CardProduto Titulo="@(string.IsNullOrWhiteSpace(jogo.Titulo) ? "Título do jogo" : jogo.Titulo)"
+                         Subtitulo="@NomeVideogame" Preco="jogo.Preco" Estoque="jogo.Estoque"
+                         Raro="jogo.Raro" ImagemUrl="@jogo.ImagemUrl" Icone="🕹️" />
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int? Id { get; set; }
+
+    // Lido da query string: /jogos/novo?videogameId=3
+    [SupplyParameterFromQuery(Name = "videogameId")]
+    public int? VideogameIdDaUrl { get; set; }
+
+    private Jogo? jogo;
+    private List<Videogame> videogames = [];
+    private List<Fornecedor> fornecedores = [];
+    private bool naoEncontrado;
+
+    private bool Editando => Id.HasValue;
+    private string TituloTela => Editando ? "Editar jogo" : "Novo jogo";
+    private string? NomeVideogame => videogames.FirstOrDefault(v => v.Id == jogo?.VideogameId)?.Nome;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        // Listas para os <InputSelect>.
+        videogames = await db.Videogames.AsNoTracking().OrderBy(v => v.Nome).ToListAsync();
+        fornecedores = await db.Fornecedores.AsNoTracking().OrderBy(f => f.Nome).ToListAsync();
+
+        if (Editando)
+        {
+            jogo = await db.Jogos.AsNoTracking().FirstOrDefaultAsync(j => j.Id == Id);
+            naoEncontrado = jogo is null;
+        }
+        else
+        {
+            jogo = new Jogo { VideogameId = VideogameIdDaUrl ?? 0 };
+        }
+    }
+
+    private async Task Salvar()
+    {
+        jogo!.Titulo = jogo.Titulo.Trim();
+        jogo.ImagemUrl = string.IsNullOrWhiteSpace(jogo.ImagemUrl) ? null : jogo.ImagemUrl.Trim();
+        jogo.Descricao = string.IsNullOrWhiteSpace(jogo.Descricao) ? null : jogo.Descricao.Trim();
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        if (Editando)
+            db.Jogos.Update(jogo); // UPDATE
+        else
+            db.Jogos.Add(jogo);    // INSERT
+        await db.SaveChangesAsync();
+
+        Nav.NavigateTo($"jogos/{jogo.Id}");
+    }
+}

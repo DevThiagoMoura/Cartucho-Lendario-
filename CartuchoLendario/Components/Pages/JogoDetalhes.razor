@@ -1,0 +1,89 @@
+@* Página do produto (como no site da loja). Rota com parâmetro: /jogos/5 *@
+@page "/jogos/{Id:int}"
+@using Microsoft.EntityFrameworkCore
+@using CartuchoLendario.Data
+@inject IDbContextFactory<CartuchoContext> DbFactory
+
+<PageTitle>@(jogo?.Titulo ?? "Jogo") | Cartucho Lendário</PageTitle>
+
+@if (carregando)
+{
+    <p><em>Carregando...</em></p>
+}
+else if (jogo is null)
+{
+    <div class="alert alert-warning">Jogo não encontrado. <a href="jogos">Voltar para a lista</a></div>
+}
+else
+{
+    <CabecalhoPagina Titulo="@jogo.Titulo" Subtitulo="@($"{jogo.Genero} · {jogo.AnoLancamento}")">
+        <a href="vitrine" class="btn btn-outline-secondary">← Vitrine</a>
+        <a href="jogos/editar/@jogo.Id" class="btn btn-primary">Editar</a>
+    </CabecalhoPagina>
+
+    <div class="row g-4">
+        <div class="col-md-5 col-lg-4">
+            <div class="capa-grande shadow-sm @(jogo.Raro ? "card-raro" : "")">
+                @if (!string.IsNullOrWhiteSpace(jogo.ImagemUrl))
+                {
+                    <img src="@jogo.ImagemUrl" alt="Capa de @jogo.Titulo" referrerpolicy="no-referrer" />
+                }
+                else
+                {
+                    <span class="card-produto-icone" aria-hidden="true">🕹️</span>
+                }
+            </div>
+        </div>
+
+        <div class="col-md-7 col-lg-8">
+            <Cartao>
+                <div class="mb-3">
+                    <SelosProduto Raro="jogo.Raro" Condicao="@jogo.Condicao" Estoque="jogo.Estoque" />
+                </div>
+                <div class="display-6 fw-bold preco mb-1">@jogo.Preco.ToString("C")</div>
+                <div class="text-body-secondary mb-4">@jogo.Estoque unidade(s) em estoque</div>
+
+                @* Dados dos registros relacionados, carregados com Include. *@
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Plataforma</dt>
+                    <dd class="col-sm-8">
+                        <a href="videogames/@jogo.VideogameId" class="text-decoration-none">@jogo.Videogame?.Nome</a>
+                        <span class="text-body-secondary">(@jogo.Videogame?.Fabricante)</span>
+                    </dd>
+                    <dt class="col-sm-4">Fornecedor</dt>
+                    <dd class="col-sm-8">@jogo.Fornecedor?.Nome</dd>
+                    <dt class="col-sm-4">Gênero</dt>
+                    <dd class="col-sm-8">@jogo.Genero</dd>
+                    <dt class="col-sm-4">Lançamento</dt>
+                    <dd class="col-sm-8 mb-0">@jogo.AnoLancamento</dd>
+                </dl>
+
+                @if (!string.IsNullOrWhiteSpace(jogo.Descricao))
+                {
+                    <hr />
+                    <p class="mb-0">@jogo.Descricao</p>
+                }
+            </Cartao>
+        </div>
+    </div>
+}
+
+@code {
+    // Parâmetro de rota: o {Id:int} da URL /jogos/5 cai aqui.
+    [Parameter]
+    public int Id { get; set; }
+
+    private Jogo? jogo;
+    private bool carregando = true;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        jogo = await db.Jogos
+            .AsNoTracking()
+            .Include(j => j.Videogame)
+            .Include(j => j.Fornecedor)
+            .FirstOrDefaultAsync(j => j.Id == Id);
+        carregando = false;
+    }
+}

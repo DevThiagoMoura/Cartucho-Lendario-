@@ -1,0 +1,11 @@
+@* Aviso de "lista vazia". O texto (e até um link) vem de fora por ChildContent. *@
+
+<div class="aviso-vazio text-center text-body-secondary py-5">
+    <div class="fs-1 mb-2" aria-hidden="true">🎮</div>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,30 @@
+@* Selos de um produto: Raro, condição e esgotado.
+   Só recebe dados por [Parameter]. Usado em tabelas, cards e páginas de detalhes. *@
+
+@if (Raro)
+{
+    <span class="badge selo-raro me-1" title="Item raro">★ Raro</span>
+}
+<span class="badge me-1 @CorCondicao">@Condicao</span>
+@if (Estoque == 0)
+{
+    <span class="badge text-bg-danger">Esgotado</span>
+}
+
+@code {
+    [Parameter]
+    public bool Raro { get; set; }
+
+    [Parameter]
+    public string Condicao { get; set; } = "Novo";
+
+    [Parameter]
+    public int Estoque { get; set; } = 1;
+
+    private string CorCondicao => Condicao switch
+    {
+        "Novo" => "text-bg-success",
+        "Seminovo" => "text-bg-info",
+        _ => "text-bg-secondary"
+    };
+}

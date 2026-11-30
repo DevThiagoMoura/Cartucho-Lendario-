@@ -1,0 +1,42 @@
+@inherits InputBase<decimal>
+@using System.Globalization
+@using System.Diagnostics.CodeAnalysis
+
+@* Campo de dinheiro com máscara "R$ 1.234,56".
+   Herda de InputBase<decimal>: a tela mostra texto formatado,
+   mas o modelo recebe um decimal de verdade (Preco). *@
+
+<div class="input-group">
+    <span class="input-group-text">R$</span>
+    <input type="text"
+           inputmode="numeric"
+           @attributes="AdditionalAttributes"
+           class="form-control text-end @CssClass"
+           data-mascara="moeda"
+           value="@CurrentValueAsString"
+           @onchange="e => CurrentValueAsString = e.Value?.ToString()" />
+</div>
+
+@code {
+    private static readonly CultureInfo PtBr = new("pt-BR");
+
+    // decimal -> texto: 1234.5m vira "1.234,50"
+    protected override string FormatValueAsString(decimal value) => value.ToString("N2", PtBr);
+
+    // texto -> decimal: "1.234,50" vira 1234.5m
+    protected override bool TryParseValueFromString(string? value, out decimal result, [NotNullWhen(false)] out string? validationErrorMessage)
+    {
+        validationErrorMessage = null;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            result = 0;
+            return true;
+        }
+
+        if (decimal.TryParse(value, NumberStyles.Number, PtBr, out result))
+            return true;
+
+        validationErrorMessage = "Informe um valor em reais, ex.: 199,90.";
+        return false;
+    }
+}

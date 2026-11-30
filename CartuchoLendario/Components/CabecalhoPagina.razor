@@ -1,0 +1,26 @@
+@* Cabeçalho padrão de todas as telas: título e subtítulo por [Parameter]
+   e, à direita, os botões que a página quiser (ChildContent). *@
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 mb-0">@Titulo</h1>
+        @if (!string.IsNullOrWhiteSpace(Subtitulo))
+        {
+            <p class="text-body-secondary mb-0">@Subtitulo</p>
+        }
+    </div>
+    <div class="d-flex gap-2">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Titulo { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Subtitulo { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

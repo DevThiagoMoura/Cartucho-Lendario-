@@ -1,0 +1,111 @@
+@page "/jogos"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using CartuchoLendario.Data
+@inject IDbContextFactory<CartuchoContext> DbFactory
+
+<PageTitle>Jogos | Cartucho Lendário</PageTitle>
+
+<CabecalhoPagina Titulo="Jogos" Subtitulo="Catálogo de jogos da loja">
+    <a href="jogos/novo" class="btn btn-primary">+ Novo jogo</a>
+</CabecalhoPagina>
+
+<Cartao>
+    <div class="row g-2 mb-3">
+        <div class="col-12 col-lg-6">
+            <input class="form-control" placeholder="Buscar por título, gênero ou fornecedor..."
+                   @bind="busca" @bind:event="oninput" aria-label="Buscar jogo" />
+        </div>
+        <div class="col-sm-8 col-lg-4">
+            <select class="form-select" @bind="videogameId" aria-label="Filtrar por videogame">
+                <option value="0">Todos os videogames</option>
+                @foreach (var v in videogames)
+                {
+                    <option value="@v.Id">@v.Nome</option>
+                }
+            </select>
+        </div>
+        <div class="col-sm-4 col-lg-2 d-flex align-items-center">
+            <div class="form-check form-switch">
+                <input id="soRaros" class="form-check-input" type="checkbox" role="switch" @bind="soRaros" />
+                <label for="soRaros" class="form-check-label">Só raros</label>
+            </div>
+        </div>
+    </div>
+
+    @if (jogos is null)
+    {
+        <p class="text-body-secondary mb-0"><em>Carregando...</em></p>
+    }
+    else if (Filtrados.Count == 0)
+    {
+        <AvisoVazio>
+            @(jogos.Count == 0 ? "Nenhum jogo cadastrado ainda." : "Nenhum jogo encontrado para esse filtro.")
+        </AvisoVazio>
+    }
+    else
+    {
+        @* A página entrega a lista e "assina" o evento de excluir. *@
+        <TabelaJogos Jogos="Filtrados" AoExcluir="PedirExclusao" />
+    }
+</Cartao>
+
+<ConfirmarExclusao Visivel="jogoParaExcluir is not null"
+                   AoConfirmar="Excluir"
+                   AoCancelar="() => jogoParaExcluir = null">
+    Deseja excluir <strong>@jogoParaExcluir?.Titulo</strong>
+    (@jogoParaExcluir?.Videogame?.Nome)?
+</ConfirmarExclusao>
+
+@code {
+    private List<Jogo>? jogos;
+    private List<Videogame> videogames = [];
+    private Jogo? jogoParaExcluir;
+    private string busca = string.Empty;
+    private int videogameId;
+    private bool soRaros;
+
+    // Filtros aplicados na memória enquanto o usuário digita ou escolhe.
+    private List<Jogo> Filtrados => (jogos ?? [])
+        .Where(j => videogameId == 0 || j.VideogameId == videogameId)
+        .Where(j => !soRaros || j.Raro)
+        .Where(j => string.IsNullOrWhiteSpace(busca)
+                    || j.Titulo.Contains(busca, StringComparison.OrdinalIgnoreCase)
+                    || j.Genero.Contains(busca, StringComparison.OrdinalIgnoreCase)
+                    || (j.Fornecedor?.Nome ?? "").Contains(busca, StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        jogos = await db.Jogos
+            .AsNoTracking()
+            .Include(j => j.Videogame)  // JOIN com Videogames  -> nome do console
+            .Include(j => j.Fornecedor) // JOIN com Fornecedores -> nome do fornecedor
+            .OrderBy(j => j.Titulo)
+            .ToListAsync();
+
+        videogames = await db.Videogames.AsNoTracking().OrderBy(v => v.Nome).ToListAsync();
+    }
+
+    // Chamado pela TabelaJogos (EventCallback AoExcluir): só abre a confirmação.
+    private void PedirExclusao(Jogo jogo) => jogoParaExcluir = jogo;
+
+    // Chamado pelo ConfirmarExclusao (EventCallback AoConfirmar).
+    private async Task Excluir()
+    {
+        if (jogoParaExcluir is null) return;
+        var jogo = jogoParaExcluir;
+        jogoParaExcluir = null;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var existente = await db.Jogos.FindAsync(jogo.Id);
+        if (existente is not null)
+        {
+            db.Jogos.Remove(existente);
+            await db.SaveChangesAsync(); // DELETE
+        }
+
+        jogos?.Remove(jogo);
+    }
+}

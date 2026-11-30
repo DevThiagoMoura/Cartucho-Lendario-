@@ -1,0 +1,77 @@
+@* Tabela de jogos. Usada na tela /jogos (com coluna Videogame e botão Excluir)
+   e nos detalhes do videogame (sem a coluna e sem Excluir).
+   Recebe a lista pronta por [Parameter] e avisa a página pelo EventCallback. *@
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+            <tr>
+                <th style="width: 56px"></th>
+                <th>Jogo</th>
+                @if (MostrarVideogame)
+                {
+                    <th>Videogame</th>
+                }
+                <th>Fornecedor</th>
+                <th class="text-end">Preço</th>
+                <th class="text-center">Estoque</th>
+                <th class="text-end">Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var jogo in Jogos)
+            {
+                <tr @key="jogo.Id">
+                    <td>
+                        @if (!string.IsNullOrWhiteSpace(jogo.ImagemUrl))
+                        {
+                            <img src="@jogo.ImagemUrl" alt="" class="miniatura" loading="lazy" referrerpolicy="no-referrer" />
+                        }
+                        else
+                        {
+                            <span class="miniatura miniatura-vazia" aria-hidden="true">🕹️</span>
+                        }
+                    </td>
+                    <td>
+                        <a href="jogos/@jogo.Id" class="fw-semibold text-decoration-none">@jogo.Titulo</a>
+                        <div class="small mt-1">
+                            <SelosProduto Raro="jogo.Raro" Condicao="@jogo.Condicao" Estoque="jogo.Estoque" />
+                            <span class="text-body-secondary">@jogo.Genero · @jogo.AnoLancamento</span>
+                        </div>
+                    </td>
+                    @if (MostrarVideogame)
+                    {
+                        @* NOME do videogame pela navegação jogo.Videogame (e não o VideogameId). *@
+                        <td><a href="videogames/@jogo.VideogameId" class="text-decoration-none">@jogo.Videogame?.Nome</a></td>
+                    }
+                    <td>@jogo.Fornecedor?.Nome</td>
+                    <td class="text-end text-nowrap">@jogo.Preco.ToString("C")</td>
+                    <td class="text-center">@jogo.Estoque</td>
+                    <td class="text-end text-nowrap">
+                        <a href="jogos/editar/@jogo.Id" class="btn btn-sm btn-outline-primary">Editar</a>
+                        @* O botão só aparece se a página "assinou" o evento AoExcluir. *@
+                        @if (AoExcluir.HasDelegate)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                    @onclick="() => AoExcluir.InvokeAsync(jogo)">
+                                Excluir
+                            </button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Jogo> Jogos { get; set; } = [];
+
+    [Parameter]
+    public bool MostrarVideogame { get; set; } = true;
+
+    // Aviso do filho para o pai: "o usuário quer excluir este jogo".
+    [Parameter]
+    public EventCallback<Jogo> AoExcluir { get; set; }
+}

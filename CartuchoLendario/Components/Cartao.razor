@@ -1,0 +1,22 @@
+@* Moldura reutilizável (card do Bootstrap).
+   O título vem por [Parameter] e o recheio por ChildContent:
+   tudo o que a página escrever entre <Cartao> e </Cartao> aparece no card-body. *@
+
+<div class="card shadow-sm mb-4">
+    @if (!string.IsNullOrWhiteSpace(Titulo))
+    {
+        <div class="card-header bg-white fw-semibold">@Titulo</div>
+    }
+    <div class="card-body">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public string? Titulo { get; set; }
+
+    // O nome "ChildContent" é especial: o Blazor coloca aqui o conteúdo entre as tags.
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

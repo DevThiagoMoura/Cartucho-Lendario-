@@ -1,0 +1,54 @@
+@typeparam TValor
+@using System.Linq.Expressions
+
+@* Moldura de um campo de formulário: rótulo, o campo (ChildContent),
+   uma dica opcional e a mensagem de erro da validação.
+   É genérico (@typeparam): o For pode apontar para string, decimal, int...
+   Uso:
+   <CampoFormulario Rotulo="Telefone" Id="tel" For="() => f.Telefone" Obrigatorio>
+       <InputMascara id="tel" Mascara="telefone" @bind-Value="f.Telefone" />
+   </CampoFormulario> *@
+
+<div class="@Classe">
+    <label for="@Id" class="form-label fw-medium">
+        @Rotulo
+        @if (Obrigatorio)
+        {
+            <span class="text-danger" aria-hidden="true">*</span>
+        }
+    </label>
+
+    @ChildContent
+
+    @if (!string.IsNullOrWhiteSpace(Dica))
+    {
+        <div class="form-text">@Dica</div>
+    }
+
+    <ValidationMessage For="For" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Rotulo { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Id { get; set; }
+
+    [Parameter]
+    public bool Obrigatorio { get; set; }
+
+    [Parameter]
+    public string? Dica { get; set; }
+
+    // Coluna do grid do Bootstrap: col-12, col-md-6...
+    [Parameter]
+    public string Classe { get; set; } = "col-12";
+
+    // Qual propriedade do modelo este campo valida.
+    [Parameter, EditorRequired]
+    public Expression<Func<TValor>> For { get; set; } = default!;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}
