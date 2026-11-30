@@ -3,7 +3,7 @@
 Trabalho final da disciplina: sistema web em **Blazor Server (.NET 10)** com **Bootstrap** e
 **MySQL via Entity Framework Core**.
 
-**Integrantes:** Thiago e Daniele
+**Integrantes:** Thiago e Daniélly
 
 ## Problema e usuário
 
