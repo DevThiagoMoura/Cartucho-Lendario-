@@ -35,7 +35,7 @@ public class Jogo
     [StringLength(500, ErrorMessage = "A descrição deve ter no máximo 500 caracteres.")]
     public string? Descricao { get; set; }
 
-    [Url(ErrorMessage = "Informe um endereço de imagem válido (começando com http).")]
+    [RegularExpression(@"^(https?://\S+|/imagens/[\w.-]+)$", ErrorMessage = "Use um link (https://...) ou uma imagem da pasta do projeto (/imagens/nome.jpg).")]
     [StringLength(500)]
     public string? ImagemUrl { get; set; }
 

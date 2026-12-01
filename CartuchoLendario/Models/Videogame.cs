@@ -33,7 +33,7 @@ public class Videogame
     // Item raro ganha selo dourado na vitrine.
     public bool Raro { get; set; }
 
-    [Url(ErrorMessage = "Informe um endereço de imagem válido (começando com http).")]
+    [RegularExpression(@"^(https?://\S+|/imagens/[\w.-]+)$", ErrorMessage = "Use um link (https://...) ou uma imagem da pasta do projeto (/imagens/nome.png).")]
     [StringLength(500)]
     public string? ImagemUrl { get; set; }
 

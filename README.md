@@ -108,5 +108,5 @@ para ninguém perder cadastros. O arquivo só tem os dados (INSERTs); as tabelas
 Sem os scripts, dá para fazer pelo MySQL Workbench: *Server → Data Export* (só os dados das tabelas
 `fornecedores`, `videogames` e `jogos`) e *Server → Data Import* do arquivo `banco/dados.sql`.
 
-As imagens dos produtos são links (campo **Imagem**), por exemplo capas da Wikipédia: o app não guarda
-arquivos, então é preciso internet para elas aparecerem.
+As imagens dos produtos ficam em `CartuchoLendario/wwwroot/imagens` e o banco guarda só o caminho (ex.: `/imagens/gta-san-andreas.jpg`).
+Também é possível colar um link da internet (https://...) no campo **Imagem**.

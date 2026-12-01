@@ -104,8 +104,8 @@ else
                         </div>
 
                         <CampoFormulario Rotulo="Imagem da capa (endereço)" Id="imagem" For="() => jogo.ImagemUrl"
-                                         Dica="Cole o link da capa do jogo (https://...).">
-                            <InputText id="imagem" class="form-control" placeholder="https://..." @bind-Value="jogo.ImagemUrl" />
+                                         Dica="Imagem do projeto (/imagens/nome.jpg) ou link da internet (https://...).">
+                            <InputText id="imagem" class="form-control" placeholder="/imagens/gta-san-andreas.jpg" @bind-Value="jogo.ImagemUrl" />
                         </CampoFormulario>
 
                         <CampoFormulario Rotulo="Descrição" Id="descricao" For="() => jogo.Descricao">
