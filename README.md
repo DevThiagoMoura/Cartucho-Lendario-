@@ -3,7 +3,7 @@
 Trabalho final da disciplina: sistema web em **Blazor Server (.NET 10)** com **Bootstrap** e
 **MySQL via Entity Framework Core**.
 
-**Integrantes:** Thiago e Daniélly
+**Integrantes:** Thiago, Daniélly e Alencar
 
 ## Problema e usuário
 
@@ -63,23 +63,50 @@ CRUD completo nas três entidades.
 Nenhum componente acessa o banco: quem usa o `CartuchoContext` são as páginas.
 As máscaras são aplicadas por `wwwroot/js/mascaras.js` enquanto o usuário digita.
 
-## Como executar
+## Como executar em qualquer computador
 
-Pré-requisitos: .NET 10 SDK e MySQL 8 rodando.
+Pré-requisitos: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), MySQL Server 8 (com o MySQL Workbench)
+e Git. No Visual Studio, a carga de trabalho "ASP.NET e desenvolvimento Web".
 
-1. Ajuste usuário e senha do MySQL em `CartuchoLendario/appsettings.json` (`ConnectionStrings:CartuchoLendario`).
-2. Crie o banco e as tabelas pela migration (sem SQL manual):
-   ```bash
+1. Baixe o projeto:
+   ```powershell
+   git clone https://github.com/SEU-USUARIO/SEU-REPO.git
+   cd SEU-REPO
+   ```
+2. Se a senha do seu MySQL não for `root`, troque em `CartuchoLendario/appsettings.json`
+   (`ConnectionStrings:CartuchoLendario`). **Não suba essa alteração para o GitHub.**
+3. Crie o banco e as tabelas pela migration (sem SQL manual):
+   ```powershell
    dotnet tool restore
    dotnet ef database update --project CartuchoLendario
    ```
-3. Rode a aplicação:
-   ```bash
+4. Carregue os dados do grupo (10 jogos, 7 videogames, 2 fornecedores):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File banco\importar-dados.ps1
+   ```
+   Senha diferente de `root`: acrescente `-Senha "suasenha"` no fim.
+5. Rode a aplicação e acesse http://localhost:5272:
+   ```powershell
    dotnet run --project CartuchoLendario
    ```
-4. Acesse http://localhost:5272
+   No Visual Studio: abra `CartuchoLendario.slnx` e rode com o perfil **http**.
 
-No Visual Studio: abra `CartuchoLendario.slnx` e rode com o perfil **http**. As migrations também podem ser
-aplicadas pelo *Package Manager Console* com `Update-Database`.
+## Banco de dados compartilhado entre o grupo
 
-As imagens dos produtos são links (campo **Imagem**), por exemplo capas da Wikipédia: o app não guarda arquivos.
+Cada computador tem o **seu próprio** MySQL. Os dados ficam salvos nele e continuam lá quando o app é
+reiniciado. Para todos terem os **mesmos** dados, o grupo troca o arquivo `banco/dados.sql`:
+
+| Situação | Comando (na pasta do projeto) |
+|---|---|
+| Cadastrei coisas novas e quero mandar para o grupo | `powershell -ExecutionPolicy Bypass -File banco\exportar-dados.ps1` e depois commit + push do `banco/dados.sql` |
+| Quero receber os dados que o grupo mandou | `git pull` e depois `powershell -ExecutionPolicy Bypass -File banco\importar-dados.ps1` |
+| Quero o banco vazio (ex.: demonstração ao vivo) | `powershell -ExecutionPolicy Bypass -File banco\importar-dados.ps1 -SoLimpar` |
+
+O `importar-dados.ps1` **substitui** os dados da máquina pelos do arquivo. Combine quem exporta por último
+para ninguém perder cadastros. O arquivo só tem os dados (INSERTs); as tabelas continuam sendo criadas pela migration.
+
+Sem os scripts, dá para fazer pelo MySQL Workbench: *Server → Data Export* (só os dados das tabelas
+`fornecedores`, `videogames` e `jogos`) e *Server → Data Import* do arquivo `banco/dados.sql`.
+
+As imagens dos produtos são links (campo **Imagem**), por exemplo capas da Wikipédia: o app não guarda
+arquivos, então é preciso internet para elas aparecerem.

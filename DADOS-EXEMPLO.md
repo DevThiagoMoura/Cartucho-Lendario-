@@ -1,6 +1,6 @@
 # Dados de exemplo para a apresentação
 
-O banco começa vazio. Cadastre nesta ordem: **fornecedores → videogames → jogos**
+Estes dados já estão em `banco/dados.sql` (veja o README). Para cadastrar ao vivo, siga esta ordem: **fornecedores → videogames → jogos**
 (um jogo precisa de um videogame e de um fornecedor já cadastrados).
 
 Nos campos com máscara, digite **só os números**: a tela formata sozinha.
